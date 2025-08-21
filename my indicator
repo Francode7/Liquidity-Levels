@@ -1,140 +1,66 @@
-//@version=6
-indicator('Francode strategy (With Closes, Labels, Year & EMAs)', overlay = true, max_lines_count = 100, max_labels_count = 100)
+//@version=5
+indicator("Francode Strategy", overlay=true)
 
-// ─── Colors ───
-dayColor   = color.rgb(13, 117, 30)
-weekColor  = color.rgb(52, 76, 218)
-monthColor = color.rgb(0, 6, 6)
-yearColor  = color.rgb(255, 140, 0)
-ema50Color = color.rgb(255, 255, 0)   // Yellow for 50 EMA
-ema200Color = color.rgb(255, 0, 0)    // Red for 200 EMA
+// ─────────────── Settings ───────────────
+showDay    = input.bool(true,  "Show Daily Levels")
+showWeek   = input.bool(true,  "Show Weekly Levels")
+showMonth  = input.bool(true,  "Show Monthly Levels")
+showYear   = input.bool(true,  "Show Yearly Levels")
+showEMA50  = input.bool(true,  "Show EMA 50")
+showEMA200 = input.bool(true,  "Show EMA 200")
 
-// ─── Inputs ───
-showEMA50 = input.bool(true, "Show 50 EMA")
-showEMA200 = input.bool(true, "Show 200 EMA")
+// ─────────────── Colors ───────────────
+cWeek   = color.blue
+cMonth  = color.black
+cDay    = color.red
+cYear   = color.purple
+cEMA50  = color.orange
+cEMA200 = color.teal
 
-// ─── Previous Levels ───
+// ─────────────── Previous Highs/Lows ───────────────
 // Daily
-PDC = request.security(syminfo.tickerid, "D", close[1],  lookahead = barmerge.lookahead_off)
-PDH = request.security(syminfo.tickerid, "D", high[1],   lookahead = barmerge.lookahead_off)
-PDL = request.security(syminfo.tickerid, "D", low[1],    lookahead = barmerge.lookahead_off)
+pdh = request.security(syminfo.tickerid, "D", high[1]) 
+pdl = request.security(syminfo.tickerid, "D", low[1])  
 
 // Weekly
-PWH = request.security(syminfo.tickerid, "W", high[1],   lookahead = barmerge.lookahead_off)
-PWL = request.security(syminfo.tickerid, "W", low[1],    lookahead = barmerge.lookahead_off)
-PWC = request.security(syminfo.tickerid, "W", close[1],  lookahead = barmerge.lookahead_off)
+pwh = request.security(syminfo.tickerid, "W", high[1]) 
+pwl = request.security(syminfo.tickerid, "W", low[1])  
 
 // Monthly
-PMH = request.security(syminfo.tickerid, "M", high[1],   lookahead = barmerge.lookahead_off)
-PML = request.security(syminfo.tickerid, "M", low[1],    lookahead = barmerge.lookahead_off)
-PMC = request.security(syminfo.tickerid, "M", close[1],  lookahead = barmerge.lookahead_off)
+pmh = request.security(syminfo.tickerid, "M", high[1]) 
+pml = request.security(syminfo.tickerid, "M", low[1])  
 
-// Yearly
-PYH = request.security(syminfo.tickerid, "12M", high[1], lookahead = barmerge.lookahead_off)
-PYL = request.security(syminfo.tickerid, "12M", low[1],  lookahead = barmerge.lookahead_off)
-PYC = request.security(syminfo.tickerid, "12M", close[1],lookahead = barmerge.lookahead_off)
+// Yearly (previous only)
+pyh = request.security(syminfo.tickerid, "12M", high[1]) 
+pyl = request.security(syminfo.tickerid, "12M", low[1])  
 
-// ─── VWAP ───
-vwap = ta.vwap
-plot(vwap, "VWAP (Session)", color=color.new(#5271a0, 0), linewidth=1, style=plot.style_line)
+// ─────────────── Line + Label Helper ───────────────
+f_drawLineAndLabel(_y, _txt, _clr, _extend) =>
+    var line l = line.new(na, na, na, na, color=_clr, width=1, extend=_extend) // thinner lines
+    var label lab = label.new(na, na, _txt, style=label.style_label_left, color=_clr, textcolor=color.white, size=size.tiny)
+    line.set_xy1(l, bar_index-1, _y), line.set_xy2(l, bar_index, _y)
+    label.set_xy(lab, bar_index+3, _y)
 
-// ─── EMAs ───
-ema50 = ta.ema(close, 50)
+// ─────────────── Draw Levels ───────────────
+if showDay
+    f_drawLineAndLabel(pdh, "pdh", cDay, extend.both)
+    f_drawLineAndLabel(pdl, "pdl", cDay, extend.both)
+
+if showWeek
+    f_drawLineAndLabel(pwh, "pwh", cWeek, extend.both)
+    f_drawLineAndLabel(pwl, "pwl", cWeek, extend.both)
+
+if showMonth
+    f_drawLineAndLabel(pmh, "pmh", cMonth, extend.both)
+    f_drawLineAndLabel(pml, "pml", cMonth, extend.both)
+
+if showYear
+    f_drawLineAndLabel(pyh, "pyh", cYear, extend.both)
+    f_drawLineAndLabel(pyl, "pyl", cYear, extend.both)
+
+// ─────────────── EMAs ───────────────
+ema50  = ta.ema(close, 50)
 ema200 = ta.ema(close, 200)
 
-plot(showEMA50 ? ema50 : na, "50 EMA", color=ema50Color, linewidth=2)
-plot(showEMA200 ? ema200 : na, "200 EMA", color=ema200Color, linewidth=2)
-
-// ─── Persistent Lines ───
-var line pdhLine = na
-var line pdlLine = na
-var line pdcLine = na
-
-var line pwhLine = na
-var line pwlLine = na
-var line pwcLine = na
-
-var line pmhLine = na
-var line pmlLine = na
-var line pmcLine = na
-
-var line pyhLine = na
-var line pylLine = na
-var line pycLine = na
-
-if barstate.isfirst
-    // Day
-    pdhLine := line.new(na, na, na, na, extend=extend.both, color=dayColor, width=1)
-    pdlLine := line.new(na, na, na, na, extend=extend.both, color=dayColor, width=1)
-    pdcLine := line.new(na, na, na, na, extend=extend.both, color=dayColor, width=1)
-    // Week
-    pwhLine := line.new(na, na, na, na, extend=extend.both, color=weekColor, width=1)
-    pwlLine := line.new(na, na, na, na, extend=extend.both, color=weekColor, width=1)
-    pwcLine := line.new(na, na, na, na, extend=extend.both, color=weekColor, width=1)
-    // Month
-    pmhLine := line.new(na, na, na, na, extend=extend.both, color=monthColor, width=1)
-    pmlLine := line.new(na, na, na, na, extend=extend.both, color=monthColor, width=1)
-    pmcLine := line.new(na, na, na, na, extend=extend.both, color=monthColor, width=1)
-    // Year
-    pyhLine := line.new(na, na, na, na, extend=extend.both, color=yearColor, width=1)
-    pylLine := line.new(na, na, na, na, extend=extend.both, color=yearColor, width=1)
-    pycLine := line.new(na, na, na, na, extend=extend.both, color=yearColor, width=1)
-
-// ─── Update Lines ───
-line.set_xy1(pdhLine, bar_index-1, PDH), line.set_xy2(pdhLine, bar_index, PDH)
-line.set_xy1(pdlLine, bar_index-1, PDL), line.set_xy2(pdlLine, bar_index, PDL)
-line.set_xy1(pdcLine, bar_index-1, PDC), line.set_xy2(pdcLine, bar_index, PDC)
-
-line.set_xy1(pwhLine, bar_index-1, PWH), line.set_xy2(pwhLine, bar_index, PWH)
-line.set_xy1(pwlLine, bar_index-1, PWL), line.set_xy2(pwlLine, bar_index, PWL)
-line.set_xy1(pwcLine, bar_index-1, PWC), line.set_xy2(pwcLine, bar_index, PWC)
-
-line.set_xy1(pmhLine, bar_index-1, PMH), line.set_xy2(pmhLine, bar_index, PMH)
-line.set_xy1(pmlLine, bar_index-1, PML), line.set_xy2(pmlLine, bar_index, PML)
-line.set_xy1(pmcLine, bar_index-1, PMC), line.set_xy2(pmcLine, bar_index, PMC)
-
-line.set_xy1(pyhLine, bar_index-1, PYH), line.set_xy2(pyhLine, bar_index, PYH)
-line.set_xy1(pylLine, bar_index-1, PYL), line.set_xy2(pylLine, bar_index, PYL)
-line.set_xy1(pycLine, bar_index-1, PYC), line.set_xy2(pycLine, bar_index, PYC)
-
-// ─── Label Function ───
-f_label(_lbl, _y, _txt, _color, _tiny) =>
-    var label newLbl = na
-    offsetBars = 200
-    newLbl := na(_lbl) ? 
-         label.new(bar_index + offsetBars, _y, _txt, style = label.style_label_left, textcolor = color.white, color = _color, size = (_tiny ? size.tiny : size.small)) : _lbl
-    label.set_xy(newLbl, bar_index + offsetBars, _y)
-    label.set_text(newLbl, _txt)
-    label.set_color(newLbl, _color)
-    newLbl
-
-// ─── Update Labels ───
-var label pdhLbl = na
-var label pdlLbl = na
-var label pdcLbl = na
-var label pwhLbl = na
-var label pwlLbl = na
-var label pwcLbl = na
-var label pmhLbl = na
-var label pmlLbl = na
-var label pmcLbl = na
-var label pyhLbl = na
-var label pylLbl = na
-var label pycLbl = na
-
-pdcLbl := f_label(pdcLbl, PDC, "pdc", dayColor, false)
-pdhLbl := f_label(pdhLbl, PDH, "pdh", dayColor, false)
-pdlLbl := f_label(pdlLbl, PDL, "pdl", dayColor, false)
-
-pwhLbl := f_label(pwhLbl, PWH, "pwh", weekColor, false)
-pwlLbl := f_label(pwlLbl, PWL, "pwl", weekColor, false)
-pwcLbl := f_label(pwcLbl, PWC, "pwc", weekColor, false)
-
-pmhLbl := f_label(pmhLbl, PMH, "pmh", monthColor, false)
-pmlLbl := f_label(pmlLbl, PML, "pml", monthColor, false)
-pmcLbl := f_label(pmcLbl, PMC, "pmc", monthColor, false)
-
-pyhLbl := f_label(pyhLbl, PYH, "pyh", yearColor, false)
-pylLbl := f_label(pylLbl, PYL, "pyl", yearColor, false)
-pycLbl := f_label(pycLbl, PYC, "pyc", yearColor, false)
-
+plot(showEMA50  ? ema50  : na, color=cEMA50,  title="EMA 50",  linewidth=1)
+plot(showEMA200 ? ema200 : na, color=cEMA200, title="EMA 200", linewidth=1)
