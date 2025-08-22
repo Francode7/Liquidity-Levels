@@ -11,52 +11,49 @@ showEMA200 = input.bool(true,  "Show EMA 200")
 
 // ─────────────── Colors ───────────────
 cWeek   = color.blue
-cMonth  = color.black
+cMonth  = color.rgb(216, 117, 3)
 cDay    = color.red
 cYear   = color.purple
 cEMA50  = color.orange
 cEMA200 = color.teal
 
 // ─────────────── Previous Highs/Lows ───────────────
-// Daily
 pdh = request.security(syminfo.tickerid, "D", high[1]) 
 pdl = request.security(syminfo.tickerid, "D", low[1])  
 
-// Weekly
 pwh = request.security(syminfo.tickerid, "W", high[1]) 
 pwl = request.security(syminfo.tickerid, "W", low[1])  
 
-// Monthly
 pmh = request.security(syminfo.tickerid, "M", high[1]) 
 pml = request.security(syminfo.tickerid, "M", low[1])  
 
-// Yearly (previous only)
 pyh = request.security(syminfo.tickerid, "12M", high[1]) 
 pyl = request.security(syminfo.tickerid, "12M", low[1])  
 
 // ─────────────── Line + Label Helper ───────────────
 f_drawLineAndLabel(_y, _txt, _clr, _extend) =>
-    var line l = line.new(na, na, na, na, color=_clr, width=1, extend=_extend) // thinner lines
-    var label lab = label.new(na, na, _txt, style=label.style_label_left, color=_clr, textcolor=color.white, size=size.tiny)
+    var line l = line.new(na, na, na, na, color=_clr, width=1, extend=_extend)
+    var label lab = label.new(na, na, "", style=label.style_label_left, color=_clr, textcolor=color.white, size=size.small) // smaller text
     line.set_xy1(l, bar_index-1, _y), line.set_xy2(l, bar_index, _y)
-    label.set_xy(lab, bar_index+3, _y)
+    label.set_xy(lab, bar_index+4, _y) // slight push to the right
+    label.set_text(lab, _txt + " " + str.tostring(_y, format.mintick)) // inline text
 
 // ─────────────── Draw Levels ───────────────
 if showDay
-    f_drawLineAndLabel(pdh, "pdh", cDay, extend.both)
-    f_drawLineAndLabel(pdl, "pdl", cDay, extend.both)
+    f_drawLineAndLabel(pdh, "PDH", cDay, extend.both)
+    f_drawLineAndLabel(pdl, "PDL", cDay, extend.both)
 
 if showWeek
-    f_drawLineAndLabel(pwh, "pwh", cWeek, extend.both)
-    f_drawLineAndLabel(pwl, "pwl", cWeek, extend.both)
+    f_drawLineAndLabel(pwh, "PWH", cWeek, extend.both)
+    f_drawLineAndLabel(pwl, "PWL", cWeek, extend.both)
 
 if showMonth
-    f_drawLineAndLabel(pmh, "pmh", cMonth, extend.both)
-    f_drawLineAndLabel(pml, "pml", cMonth, extend.both)
+    f_drawLineAndLabel(pmh, "PMH", cMonth, extend.both)
+    f_drawLineAndLabel(pml, "PML", cMonth, extend.both)
 
 if showYear
-    f_drawLineAndLabel(pyh, "pyh", cYear, extend.both)
-    f_drawLineAndLabel(pyl, "pyl", cYear, extend.both)
+    f_drawLineAndLabel(pyh, "PYH", cYear, extend.both)
+    f_drawLineAndLabel(pyl, "PYL", cYear, extend.both)
 
 // ─────────────── EMAs ───────────────
 ema50  = ta.ema(close, 50)
