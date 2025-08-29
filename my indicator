@@ -1,63 +1,77 @@
 //@version=5
-indicator("Francode Strategy", overlay=true)
+indicator("Prev Day/Week/Month High-Low Lines", overlay=true)
 
-// ─────────────── Settings ───────────────
-showDay    = input.bool(true,  "Show Daily Levels")
-showWeek   = input.bool(true,  "Show Weekly Levels")
-showMonth  = input.bool(true,  "Show Monthly Levels")
-showYear   = input.bool(true,  "Show Yearly Levels")
-showEMA50  = input.bool(true,  "Show EMA 50")
-showEMA200 = input.bool(true,  "Show EMA 200")
+// ===================== Inputs =====================
+showPD   = input.bool(true,  "Show Previous Day (PDH/PDL)")
+showPW   = input.bool(true,  "Show Previous Week (PWH/PWL)")
+showPM   = input.bool(true,  "Show Previous Month (PMH/PML)")
 
-// ─────────────── Colors ───────────────
-cWeek   = color.blue
-cMonth  = color.rgb(216, 117, 3)
-cDay    = color.red
-cYear   = color.purple
-cEMA50  = color.orange
-cEMA200 = color.teal
+wPD      = input.int(2,   "PD Line Width",   minval=1, maxval=5)
+wPW      = input.int(2,   "PW Line Width",   minval=1, maxval=5)
+wPM      = input.int(2,   "PM Line Width",   minval=1, maxval=5)
 
-// ─────────────── Previous Highs/Lows ───────────────
-pdh = request.security(syminfo.tickerid, "D", high[1]) 
-pdl = request.security(syminfo.tickerid, "D", low[1])  
+// Same color per timeframe
+cPD      = input.color(color.new(color.green, 0), "Daily Levels Color")
+cPW      = input.color(color.new(color.purple,0), "Weekly Levels Color")
+cPM      = input.color(color.new(color.blue,  0), "Monthly Levels Color")
 
-pwh = request.security(syminfo.tickerid, "W", high[1]) 
-pwl = request.security(syminfo.tickerid, "W", low[1])  
+extendBoth = input.bool(true, "Extend lines both left & right?")
+_ext = extendBoth ? extend.both : extend.right
 
-pmh = request.security(syminfo.tickerid, "M", high[1]) 
-pml = request.security(syminfo.tickerid, "M", low[1])  
+// ===================== HTF Previous Values =====================
+pdh = request.security(syminfo.tickerid, "D", high[1], gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_on)
+pdl = request.security(syminfo.tickerid, "D",  low[1], gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_on)
 
-pyh = request.security(syminfo.tickerid, "12M", high[1]) 
-pyl = request.security(syminfo.tickerid, "12M", low[1])  
+pwh = request.security(syminfo.tickerid, "W", high[1], gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_on)
+pwl = request.security(syminfo.tickerid, "W",  low[1], gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_on)
 
-// ─────────────── Line + Label Helper ───────────────
-f_drawLineAndLabel(_y, _txt, _clr, _extend) =>
-    var line l = line.new(na, na, na, na, color=_clr, width=1, extend=_extend)
-    var label lab = label.new(na, na, "", style=label.style_label_left, color=_clr, textcolor=color.white, size=size.small) // smaller text
-    line.set_xy1(l, bar_index-1, _y), line.set_xy2(l, bar_index, _y)
-    label.set_xy(lab, bar_index+4, _y) // slight push to the right
-    label.set_text(lab, _txt + " " + str.tostring(_y, format.mintick)) // inline text
+pmh = request.security(syminfo.tickerid, "M", high[1], gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_on)
+pml = request.security(syminfo.tickerid, "M",  low[1], gaps=barmerge.gaps_off, lookahead=barmerge.lookahead_on)
 
-// ─────────────── Draw Levels ───────────────
-if showDay
-    f_drawLineAndLabel(pdh, "PDH", cDay, extend.both)
-    f_drawLineAndLabel(pdl, "PDL", cDay, extend.both)
+// ===================== Line Handles =====================
+var line lnPDH = na
+var line lnPDL = na
+var line lnPWH = na
+var line lnPWL = na
+var line lnPMH = na
+var line lnPML = na
 
-if showWeek
-    f_drawLineAndLabel(pwh, "PWH", cWeek, extend.both)
-    f_drawLineAndLabel(pwl, "PWL", cWeek, extend.both)
+// ===================== Helper =====================
+f_update(_ln, _val, _show, _col, _w) =>
+    line _new = _ln
+    if not _show
+        if not na(_ln)
+            line.delete(_ln)
+        _new := na
+    else
+        if na(_ln) or ta.change(_val)
+            if not na(_ln)
+                line.delete(_ln)
+            _new := line.new(bar_index, _val, bar_index + 1, _val, extend=_ext, color=_col, width=_w)
+        else
+            line.set_y1(_ln, _val)
+            line.set_y2(_ln, _val)
+            line.set_color(_ln, _col)
+            line.set_width(_ln, _w)
+            line.set_extend(_ln, _ext)
+    _new
 
-if showMonth
-    f_drawLineAndLabel(pmh, "PMH", cMonth, extend.both)
-    f_drawLineAndLabel(pml, "PML", cMonth, extend.both)
+// ===================== Update/Create Lines =====================
+lnPDH := f_update(lnPDH, pdh, showPD, cPD, wPD)
+lnPDL := f_update(lnPDL, pdl, showPD, cPD, wPD)
 
-if showYear
-    f_drawLineAndLabel(pyh, "PYH", cYear, extend.both)
-    f_drawLineAndLabel(pyl, "PYL", cYear, extend.both)
+lnPWH := f_update(lnPWH, pwh, showPW, cPW, wPW)
+lnPWL := f_update(lnPWL, pwl, showPW, cPW, wPW)
 
-// ─────────────── EMAs ───────────────
-ema50  = ta.ema(close, 50)
-ema200 = ta.ema(close, 200)
+lnPMH := f_update(lnPMH, pmh, showPM, cPM, wPM)
+lnPML := f_update(lnPML, pml, showPM, cPM, wPM)
 
-plot(showEMA50  ? ema50  : na, color=cEMA50,  title="EMA 50",  linewidth=1)
-plot(showEMA200 ? ema200 : na, color=cEMA200, title="EMA 200", linewidth=1)
+// ===================== Optional Price Labels =====================
+showLabels = input.bool(false, "Show Price Labels on last bar")
+if barstate.islast and showLabels
+    label.new(bar_index, pdh, str.tostring(pdh, format.mintick) + " PDH", textcolor=color.white, color=cPD, style=label.style_label_right)
+    label.new(bar_index, pdl, str.tostring(pdl, format.mintick) + " PDL", textcolor=color.white, color=cPD, style=label.style_label_right)
+    label.new(bar_index, pwh, str.tostring(pwh, format.mintick) + " PWH", textcolor=color.white, color=cPW, style=label.style_label_right)
+    label.new(bar_index, pwl, str.tostring(pwl, format.mintick) + " PWL", textcolor=color.white, color=cPW, style=label.style_label_right)
+    label.new(bar_index, pmh, str.tostring(pmh, format.mintick) + " PMH", textcolor=color.white, color=cPM, style=label.style_label_right)
+    label.new(bar_index, pml, str.tostring(pml, format.mintick) + " PML", textcolor=color.white, color=cPM, style=label.style_label_right)
